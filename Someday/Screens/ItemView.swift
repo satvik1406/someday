@@ -31,12 +31,6 @@ struct ItemView: View {
                             ForEach(Tidy.efforts, id: \.self) { Text(Effort.label($0)).tag(Int?.some($0)) }
                         }
                     }
-                    if let said = item.said, let capture = item.capture, item.text != Tidy.sentence(said) {
-                        Section("What you said") {
-                            Text(said).textSelection(.enabled)
-                            Button("Use my exact words") { saveText(); dismiss(); store.useOwnWords(capture) }
-                        }
-                    }
                     Section {
                         Button("Delete", role: .destructive) { dismiss(); withAnimation { store.remove(id) } }
                     }
