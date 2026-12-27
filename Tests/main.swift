@@ -56,6 +56,11 @@ check(tidy("Trash", "", "every Monday at 6", "trash every Monday night")?.when?.
 check(tidy("Pay rent on Friday", "", "Friday", "pay rent on Friday")?.title == "Pay rent", "the date is taken out of the title")
 check(tidy("Take out the trash every Monday night", "", "", "take out the trash every Monday night")?.title == "Take out the trash", "a repeat is taken out of the title")
 check(tidy("Plan the day", "", "", "plan the day")?.title == "Plan the day", "ordinary titles are left alone")
+check(tidy("Remind me to email Priya", "", "tomorrow", "remind me to email Priya tomorrow")?.title == "Email Priya", "\"remind me to\" is left out of titles")
+for (day, want) in [(9, 11), (10, 18), (11, 18)] { // Saturday, Sunday, Monday
+    let p = WhenParser(now: at(2027, 1, day, 10), calendar: cal)
+    check(p.parse("next week")?.date == at(2027, 1, want), "\"next week\" said on January \(day)")
+}
 let shop = ["Buy dog food", "Buy paper towels", "Buy soap"].map { Thought(title: $0, kind: .buy) }
 check(Tidy.checked(shop, said: "", parser: parser).map(\.title) == ["Buy dog food, paper towels and soap"], "shopping is one task")
 check(Tidy.checked([], said: "call Sam tomorrow", parser: parser).first?.when?.date == at(2027, 1, 7), "your own words are kept if nothing else works")
@@ -173,6 +178,119 @@ check(gone.trash == nil && gone.items.map(\.text) == ["a"], "erasing clears rece
 gone.erase([all[0].id])
 gone.keepRemoved(from: [], now: now)
 check(gone.items.isEmpty && gone.trash == nil, "erased things aren't kept anywhere")
+
+// Voice commands
+let sampleTitles = ["Call the dentist", "Buy milk and eggs", "Go to the gym", "Finish the report", "Fix the wobbly desk", "Learn to make fresh pasta", "Pay the electric bill", "Watch the new Dune movie", "Water the plants", "Email Sam the contract"]
+func list(_ titles: [String], due: Date? = nil) -> [Item] { titles.enumerated().map { Item(text: $1, added: now.addingTimeInterval(Double(-$0)), due: due) } }
+let sample = list(sampleTitles)
+/// Describes what a note did, such as "done:Call the dentist; ask:Which one?[A|B]; rest:buy soap".
+func hear(_ said: String, _ items: [Item] = sample) -> String {
+    guard let r = Commands.read(said, items: items, parser: parser) else { return "-" }
+    func name(_ id: UUID) -> String { items.first { $0.id == id }!.text }
+    var out = r.acts.map { act -> String in
+        switch act {
+        case .done(let id): "done:" + name(id)
+        case .drop(let id): "drop:" + name(id)
+        case .move(let id, let m): "move:" + name(id) + ">" + Commands.say(m, parser)
+        case .log(let w): "log:" + w
+        }
+    }
+    out += r.asks.map { "ask:\($0.text)[\($0.choices.map(\.label).joined(separator: "|"))]" }
+    if !r.rest.isEmpty { out.append("rest:" + r.rest) }
+    return out.joined(separator: "; ").replacingOccurrences(of: "\u{202F}", with: " ")
+}
+let spoken: [(String, String)] = [
+    // Finished
+    ("I called the dentist", "done:Call the dentist"), ("called the dentist this morning", "done:Call the dentist"),
+    ("um okay so I just called the dentist", "done:Call the dentist"), ("I've already paid the electric bill", "done:Pay the electric bill"),
+    ("I went to the gym", "done:Go to the gym"), ("the report is done", "done:Finish the report"), ("I'm done with the report", "done:Finish the report"),
+    ("mark the desk as done", "done:Fix the wobbly desk"), ("check off the gym", "done:Go to the gym"), ("I finished watching Dune", "done:Watch the new Dune movie"),
+    ("I watered the plants and paid the electric bill", "done:Water the plants; done:Pay the electric bill"),
+    ("I bought milk and eggs", "done:Buy milk and eggs"), ("I got the milk and the eggs", "done:Buy milk and eggs"),
+    ("yesterday I emailed Sam the contract", "done:Email Sam the contract"), ("I sent Sam the contract", "done:Email Sam the contract"),
+    ("I called the dentist about my tooth", "done:Call the dentist"),
+    // Finished and new, together
+    ("I called the dentist and bought milk and eggs, and remind me to email Priya tomorrow", "done:Call the dentist; done:Buy milk and eggs; rest:remind me to email Priya tomorrow"),
+    ("I need to buy soap and I called the dentist", "done:Call the dentist; rest:I need to buy soap"),
+    ("I finished the report and need to send it to Priya", "done:Finish the report; rest:need to send the report to Priya"),
+    ("I called the dentist and defrost the chicken", "done:Call the dentist; rest:defrost the chicken"),
+    // Not finished
+    ("I need to finish the report", "-"), ("I have to call the dentist", "-"), ("finish the report by Friday", "-"), ("call the dentist", "-"),
+    ("I haven't called the dentist", "-"), ("I didn't go to the gym", "-"), ("I almost finished the report", "-"), ("I finished half of the report", "-"),
+    ("don't forget to call the dentist", "-"), ("when the report is done email Priya", "-"), ("once I've paid the electric bill check the balance", "-"),
+    ("I called the dentist but he didn't answer", "-"), ("I called the dentist, no answer", "-"), ("I should have called the dentist", "-"),
+    ("make sure the report is done by Friday", "-"), ("I got to call the dentist", "-"), ("get the report done by Friday", "-"), ("read the report", "-"),
+    ("I want to have finished the report by Monday", "-"), ("did I call the dentist", "-"), ("I got an idea for an app about plants", "-"), ("I will have paid the electric bill", "-"),
+    ("I finished it", "-"), ("I had a dream about the gym", "-"), ("remind me I called the dentist", "-"),
+    // Never on the list
+    ("I paid the parking ticket", "log:Paid the parking ticket"), ("I read an article about sleep", "-"), ("I bought soap and shampoo", "log:Bought soap and shampoo"),
+    // Unsure
+    ("I went to the dentist", "ask:Did you finish “Call the dentist”?[Yes|No]"), ("I bought milk", "ask:Is all of “Buy milk and eggs” done?[Yes, all|Not yet]"),
+    // Moving
+    ("move the gym to Friday", "move:Go to the gym>Friday"), ("can you push the dentist to next Tuesday at 3", "move:Call the dentist>Tuesday, 3 PM"),
+    ("move the dentist and the gym to Friday", "move:Call the dentist>Friday; move:Go to the gym>Friday"),
+    ("move the couch to the garage", "-"), ("move to Boston by Friday", "-"), ("change the oil by Friday", "-"), ("move the piano to Friday", "-"),
+    ("postpone the gym", "ask:When should “Go to the gym” be?[Tomorrow|This weekend|Next week]"),
+    ("I finished the report and move the gym to tomorrow", "done:Finish the report; move:Go to the gym>tomorrow"),
+    // Taking off the list
+    ("forget about the desk", "drop:Fix the wobbly desk"), ("take the pasta off my list", "drop:Learn to make fresh pasta"), ("I don't need to call the dentist anymore", "drop:Call the dentist"),
+    ("never mind the desk", "drop:Fix the wobbly desk"), ("forget about the desk and the pasta", "drop:Fix the wobbly desk; drop:Learn to make fresh pasta"),
+    ("cancel the gym", "ask:Take “Go to the gym” off your list?[Take it off|No, keep it]"), ("cancel my gym membership", "-"), ("delete the old photos", "-"), ("forget about the opera", "-")
+]
+for (said, want) in spoken { let got = hear(said); check(got == want, "\"\(said)\"" + (got == want ? "" : " gave \(got), wanted \(want)")) }
+
+let twins = list(["Call the dentist about the crown", "Call the dentist for Mia", "Buy running shoes", "Buy school shoes", "Plan the party", "Gym"])
+let confusing: [(String, String)] = [
+    ("I called the dentist", "ask:Which one did you finish?[Crown|Mia|Neither]"), ("I called the dentist for Mia", "done:Call the dentist for Mia"),
+    ("I bought shoes", "ask:Which one did you finish?[Running|School|Neither]"), ("I bought milk for the party", "log:Bought milk for the party"),
+    ("I bought a gym bag", "ask:Did you finish “Gym”?[Yes|No]"), ("I went to the gym", "done:Gym"), ("move the dentist to Friday", "ask:Which one moves to Friday?[Crown|Mia|Neither]"),
+    ("forget about the shoes", "ask:Which one should go?[Running|School|Neither]"), ("I called Alex", "log:Called Alex")
+]
+for (said, want) in confusing { let got = hear(said, twins); check(got == want, "\"\(said)\" with lookalikes" + (got == want ? "" : " gave \(got), wanted \(want)")) }
+
+check(hear("I went to the gym", list(["Gym", "Try the bouldering gym with Alex"])) == "done:Gym", "an exact match beats a loose one")
+check(hear("I called the dentist", list(["Call the dentist", "Call the dentist for Mia"])).contains("Which one"), "two close matches always ask")
+check(hear("I called mom", []) == "log:Called mom", "an empty list is fine")
+for story in ["I was thinking I should call the dentist", "I told Sam I'd finish the report", "I wish I had paid the electric bill", "I hope the report is done soon", "Sam said he called the dentist",
+              "I tried to fix the desk", "I forgot to call the dentist", "I missed the gym", "I started the report", "I planned to go to the gym", "I never went to the gym", "I might have finished the report",
+              "tell Sam the report is done", "I called to book the dentist", "I thought about the report", "I was supposed to water the plants", "I wanted to go to the gym"] {
+    let got = hear(story); check(!got.contains("done:"), "not done: \"\(story)\"" + (got.contains("done:") ? " gave \(got)" : ""))
+}
+
+check(hear("I finished work late so remind me to go to the gym tomorrow") == "log:Finished work late; rest:remind me to go to the gym tomorrow", "\"so remind me\" starts something new")
+
+func after(_ said: String, _ items: [Item], answer: Int? = nil) -> Box {
+    var b = Box(items: items)
+    let id = b.add(said, now: now)!
+    if let r = Commands.read(said, items: items, parser: parser) { b.obey(r, note: id, now: now, calendar: cal) }
+    if let answer, let q = b.question(for: id) { b.answer(q.id, choice: answer, now: now, calendar: cal) }
+    return b
+}
+var v = after("I called the dentist", twins)
+check(v.done.isEmpty && v.openQuestion != nil && v.items.count == twins.count, "nothing is ticked off until you pick")
+v = after("I called the dentist", twins, answer: 1)
+check(v.done.map(\.text) == ["Call the dentist for Mia"] && v.openQuestion == nil, "picking one finishes only that one")
+v = after("I called the dentist", twins, answer: 2)
+check(v.done.map(\.text) == ["Called the dentist"] && v.items.filter { $0.doneAt == nil }.count == twins.count, "picking neither keeps what you said and touches nothing")
+v = after("cancel the gym", sample, answer: 1)
+check(v.items.first?.said == "Cancel the gym" && v.items.first?.tasksOnly == true && v.items.count == sample.count + 1, "\"no, keep it\" makes it a new task")
+v = after("forget about the shoes", twins, answer: 0)
+check(v.items.map(\.text).contains("Buy school shoes") && !v.items.map(\.text).contains("Buy running shoes"), "picking one to remove removes only that one")
+v = after("I called the dentist and I need to buy soap", sample)
+check(v.items.first { $0.needsSorting == true }?.said == "I need to buy soap" && v.done.count == 1, "the rest of the note still gets sorted")
+let six = [Item(text: "Gym", added: now, due: at(2027, 1, 7, 18), dueHasTime: true)]
+check(after("move the gym to Friday", six).items[0].due == at(2027, 1, 8, 18), "moving to a day keeps the time")
+check(after("move the gym to 7", six).items[0].due == at(2027, 1, 7, 19), "moving to a time keeps the day")
+check(after("I called the dentist and bought shoes", twins).questions?.count == 2, "two unclear things are two questions")
+
+// Evening check-in
+var eve = Box(items: list(["Gym"], due: at(2027, 1, 6)) + list(["Report"], due: at(2027, 1, 8)) + list(["Pasta"]))
+let ins = eve.checkIns(now: now, calendar: cal)
+check(ins.first?.date == at(2027, 1, 6, 20, 30) && ins.first?.items.map(\.text) == ["Gym"], "the check-in lists what's left today")
+check(ins.first { $0.date == at(2027, 1, 8, 20, 30) }?.items.count == 2, "later check-ins count what's due by then")
+check(Box(items: list(["Pasta"])).checkIns(now: now, calendar: cal).isEmpty, "no check-in when nothing is planned")
+eve.checkIn = CheckIn(on: false)
+check(eve.checkIns(now: now, calendar: cal).isEmpty, "the check-in can be turned off")
 
 // Speech joined across pauses
 var t = Transcript()

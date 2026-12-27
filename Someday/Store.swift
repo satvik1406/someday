@@ -17,6 +17,8 @@ final class Store {
     private(set) var history: [Past] = []
     /// Changes with every undoable action, so the undo bar can reappear.
     private(set) var actionCount = 0
+    /// False after a note that only led to a question, since nothing has changed yet.
+    private(set) var canUndoLast = true
     private(set) var sorting = false
 
     @ObservationIgnored private var loaded = false
@@ -106,6 +108,7 @@ final class Store {
         if let group, history.last?.group == group { return }
         history.append(Past(label: label, items: items ?? box.items, group: group))
         if history.count > 50 { history.removeFirst() }
+        canUndoLast = true
         actionCount += 1
     }
 
@@ -188,12 +191,73 @@ final class Store {
         }
     }
 
-    var openQuestion: Question? { box.questions?.last.flatMap { box.question(for: $0.id) } }
+    var openQuestion: Question? { box.openQuestion }
 
-    func answer(_ capture: UUID, choice: Int) {
-        guard let q = box.question(for: capture), q.choices.indices.contains(choice) else { return }
-        if q.choices[choice].date != nil { remember("Set the date") }
-        change { $0.answer(capture, choice: choice) }
+    /// Returns how many things it finished.
+    @discardableResult
+    func answer(_ id: UUID, choice: Int) -> Int {
+        load()
+        guard let q = box.question(for: id), q.choices.indices.contains(choice) else { return 0 }
+        let target = q.choices[choice].itemID.flatMap(item)
+        switch (q.act, target) {
+        case (.done?, let t?): remember("Ticked off: \(t.text)")
+        case (.drop?, let t?): remember("Deleted: \(t.text)")
+        case (.move?, let t?): remember("Moved: \(t.text)")
+        case (_?, nil): if q.words != nil { remember(q.act == .done ? "Saved under Done" : "Added") }
+        case (nil, _): if q.choices[choice].date != nil { remember("Set the date") }
+        }
+        change { $0.answer(id, choice: choice) }
+        sortSoon()
+        return q.act == .done && target != nil ? 1 : 0
+    }
+
+    // MARK: Voice commands
+
+    struct Heard {
+        /// Such as "Ticked off: Call the dentist".
+        var line: String
+        var ticked: Int
+    }
+
+    /// Ticks off, moves or removes what a new note says to, and leaves the rest of it to be sorted.
+    /// Nil if the note had nothing like that in it.
+    @discardableResult
+    func obey(_ id: UUID) -> Heard? {
+        load()
+        guard let note = item(id), note.needsSorting == true, note.tasksOnly != true else { return nil }
+        let others = box.items.filter { $0.id != id }
+        let parser = WhenParser(now: note.added, calendar: .current)
+        guard let reading = Commands.read(note.said ?? note.text, items: others, parser: parser) else { return nil }
+
+        func title(_ id: UUID) -> String { item(id)?.text ?? "" }
+        var ticked: [String] = [], parts: [String] = [], logged = false
+        for act in reading.acts {
+            switch act {
+            case .done(let id): ticked.append(title(id))
+            case .move(let id, let to): parts.append("Moved \(title(id)) to \(Commands.say(to, parser))")
+            case .drop(let id): parts.append("Removed: \(title(id))")
+            case .log: logged = true
+            }
+        }
+        if !ticked.isEmpty { parts.insert("Ticked off: \(ticked.joined(separator: ", "))", at: 0) }
+        if logged { parts.append("Not on your list, so it's saved under Done") }
+        let line = parts.joined(separator: ". ")
+        if reading.rest.isEmpty, history.last?.label == "Added" { history.removeLast() } // replaced by what it did
+        if reading.acts.isEmpty { canUndoLast = !reading.rest.isEmpty }
+        // Undo brings the list back without the "I called the dentist" note itself.
+        if !reading.acts.isEmpty {
+            remember(line, items: box.items.compactMap { old in
+                guard old.id == id else { return old }
+                guard !reading.rest.isEmpty else { return nil }
+                var rest = old
+                rest.said = reading.rest
+                rest.text = Tidy.sentence(reading.rest)
+                rest.tasksOnly = true
+                return rest
+            })
+        }
+        change(erasing: [id]) { $0.obey(reading, note: id, now: .now, calendar: .current) }
+        return Heard(line: line, ticked: ticked.count)
     }
 
     func setDue(all ids: [UUID], _ due: Date?) {
@@ -242,6 +306,8 @@ final class Store {
         sorting = true
         defer { sorting = false }
         while let note = box.items.first(where: { $0.needsSorting == true && failures[$0.id, default: 0] < 2 }) {
+            obey(note.id)
+            guard let note = item(note.id) else { continue } // it was only commands
             let said = note.said ?? note.text
             let parser = WhenParser(now: note.added, calendar: .current)
             var thoughts: [Thought]
@@ -276,7 +342,7 @@ final class Store {
         guard !ids.isEmpty else { return }
         failures = [:]
         change { box in
-            for id in ids { box.update(id) { $0.said = $0.said ?? $0.text; $0.capture = $0.capture ?? $0.id; $0.needsSorting = true } }
+            for id in ids { box.update(id) { $0.said = $0.said ?? $0.text; $0.capture = $0.capture ?? $0.id; $0.needsSorting = true; $0.tasksOnly = true } }
         }
         sortSoon()
     }
@@ -294,6 +360,11 @@ final class Store {
     func setNudgeTime(_ date: Date) {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
         change { $0.nudgeHour = parts.hour ?? 10; $0.nudgeMinute = parts.minute ?? 0 }
+    }
+
+    var checkIn: CheckIn {
+        get { box.checkIn ?? CheckIn() }
+        set { change { $0.checkIn = newValue } }
     }
 
     func importBox(from file: URL) throws {

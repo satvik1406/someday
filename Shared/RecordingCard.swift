@@ -12,7 +12,7 @@ struct RecordingCard: View {
         HStack(spacing: 14) {
             ThoughtBox(stage: stage, notes: state.notes, bars: state.bars ?? [])
                 // Settles in the middle once the flaps are down.
-                .offset(y: stage == .listening || stage == .asking ? 0 : -24)
+                .offset(y: stage == .listening || stage == .asking || stage == .cheering ? 0 : -24)
                 .animation(.spring(duration: 0.5, bounce: 0.35).delay(stage == .caught ? 0.55 : 0), value: stage)
             Group {
                 switch state.phase {
@@ -20,7 +20,7 @@ struct RecordingCard: View {
                 case .saving: line("Got it")
                 case .failed: line(state.text)
                 case .saved:
-                    if let question = state.question, let id = state.itemID { ask(question, id) } else { line("All set") }
+                    if let question = state.question, let id = state.itemID { ask(question, id) } else { line(state.line ?? "All set") }
                 }
             }
             .transition(.blurReplace)
@@ -30,7 +30,7 @@ struct RecordingCard: View {
         .foregroundStyle(.white)
     }
 
-    private func line(_ text: String) -> some View { Text(text).font(.display(.title2)).lineLimit(2) }
+    private func line(_ text: String) -> some View { Text(text).font(.display(text.count > 24 ? .headline : .title2)).lineLimit(4).minimumScaleFactor(0.85) }
 
     private var listening: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -52,14 +52,14 @@ struct RecordingCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(question).font(.display(.headline)).lineLimit(2).minimumScaleFactor(0.8)
             HStack(spacing: 8) {
-                ForEach(Array((state.choices ?? []).enumerated()), id: \.offset) { n, label in
+                ForEach(Array((state.choices ?? []).prefix(3).enumerated()), id: \.offset) { n, label in
                     Button(intent: AnswerIntent(capture: id, choice: n)) {
                         Text(label).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 54)
                     }
                     .buttonStyle(CardButton(filled: n == 0))
                 }
             }
-            .lineLimit(1).minimumScaleFactor(0.7)
+            .lineLimit(2).minimumScaleFactor(0.7)
         }
     }
 }
@@ -69,7 +69,7 @@ extension RecordingAttributes.ContentState {
         switch phase {
         case .listening: bars == nil ? .shut : .listening // opens on the first sound
         case .saving: .caught
-        case .saved: question == nil ? .caught : .asking
+        case .saved: question != nil ? .asking : (ticked ?? 0) > 0 ? .cheering : .caught
         case .failed: .missed
         }
     }

@@ -51,12 +51,21 @@ struct Question: Codable, Hashable, Identifiable {
     struct Choice: Codable, Hashable {
         var label: String
         var date: Date?
+        /// Set when the question is about something already on the list.
+        var itemID: UUID?
     }
-    /// The recording it is about.
+    enum Act: String, Codable { case done, move, drop }
+    /// The recording it is about, unless `capture` is set.
     var id: UUID
     var text: String
     var itemIDs: [UUID]
     var choices: [Choice]
+    // Only for questions about something already on the list.
+    var act: Act?
+    var capture: UUID?
+    /// What was said, kept if the answer is "none of these".
+    var words: String?
+    var move: Move?
 }
 
 enum Tidy {
@@ -66,7 +75,8 @@ enum Tidy {
     /// A date it made up is dropped, because nobody asked for that deadline.
     static func thought(title: String, notes: String, when: String, kind: Kind, minutes: Int,
                         said: String, onlyOne: Bool, parser: WhenParser) -> Thought? {
-        let clean = sentence(withoutDate(without(when, title), parser: parser))
+        let clean = sentence(withoutDate(without(when, title), parser: parser)
+            .replacingOccurrences(of: "^(remind me|remember|don't forget) to (?=\\w)", with: "", options: [.regularExpression, .caseInsensitive]))
         guard !clean.isEmpty, wasSaid(clean, in: said, enough: 0.5) else { return nil }
         var found: When?
         var words = when

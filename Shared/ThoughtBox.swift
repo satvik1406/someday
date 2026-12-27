@@ -3,7 +3,7 @@ import SwiftUI
 /// The box itself: opens up while you talk, catches what you say, shuts when you're done.
 /// Every part stays on screen in every stage, so iOS can animate between them.
 struct ThoughtBox: View {
-    enum Stage: Hashable { case shut, listening, caught, asking, missed }
+    enum Stage: Hashable { case shut, listening, caught, cheering, asking, missed }
     var stage: Stage
     /// How many notes are floating above the box.
     var notes = 0
@@ -17,7 +17,7 @@ struct ThoughtBox: View {
         ("graduationcap.fill", Color(hex: 0xCDB0FF), -24, 17, -14),
         ("map.fill", Color(hex: 0x86E0BD), 24, 14, 13)
     ]
-    private var open: Bool { stage == .listening || stage == .asking }
+    private var open: Bool { stage == .listening || stage == .asking || stage == .cheering }
 
     var body: some View {
         ZStack {
@@ -39,9 +39,9 @@ struct ThoughtBox: View {
     private static let dark = Color(hex: 0x2A0F26)
 
     private func note(_ i: Int) -> some View {
-        let k = Self.kinds[i], out = stage == .listening && i < notes
+        let k = Self.kinds[i], cheering = stage == .cheering, out = cheering || stage == .listening && i < notes
         let loud = i < bars.count ? CGFloat(bars[bars.count - 1 - i]) : 0
-        return Image(systemName: k.icon)
+        return Image(systemName: cheering ? "checkmark" : k.icon)
             .font(.system(size: 11, weight: .bold)).foregroundStyle(Self.dark)
             .frame(width: 22, height: 22)
             .background(k.color, in: RoundedRectangle(cornerRadius: 7))
@@ -73,7 +73,7 @@ struct ThoughtBox: View {
     }
 
     private var face: some View {
-        let happy = stage == .caught
+        let happy = stage == .caught || stage == .cheering
         return ZStack {
             ForEach([-1.0, 1.0], id: \.self) { side in
                 Capsule().fill(Self.dark).frame(width: 6, height: stage == .missed ? 2.5 : 9)
@@ -85,12 +85,12 @@ struct ThoughtBox: View {
             }
             Ellipse().fill(Self.dark)
                 .frame(width: 8, height: 4 + CGFloat(bars.last ?? 0) * 0.7)
-                .opacity(open ? 1 : 0).offset(y: 6)
+                .opacity(open && !happy ? 1 : 0).offset(y: 6)
                 .animation(.smooth(duration: 0.4), value: bars)
             Curve(up: false).stroke(Self.dark, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                .frame(width: 12, height: 5).opacity(open || stage == .missed ? 0 : 1).offset(y: 5)
+                .frame(width: 12, height: 5).opacity(open && !happy || stage == .missed ? 0 : 1).offset(y: 5)
         }
-        .animation(.smooth(duration: 0.25).delay(happy ? 0.6 : 0), value: stage)
+        .animation(.smooth(duration: 0.25).delay(stage == .caught ? 0.6 : 0), value: stage)
     }
 }
 

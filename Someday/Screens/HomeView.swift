@@ -308,7 +308,7 @@ struct DueMenu: View {
     let pick: (Date?) -> Void
     var body: some View {
         Menu("Set a date", systemImage: "calendar") {
-            ForEach(DuePreset.all) { p in Button(p.name) { pick(p.date) } }
+            ForEach(DuePreset.all) { p in Button(p.label) { pick(p.date) } }
             Button("No date") { pick(nil) }
         }
     }
@@ -318,6 +318,10 @@ struct DuePreset: Identifiable {
     var name: String
     var date: Date
     var id: String { name }
+    /// "Next week, Jan 4", so it's clear which day is being picked.
+    var label: String {
+        ["Today", "Tomorrow"].contains(name) ? name : "\(name), \(date.formatted(.dateTime.month(.abbreviated).day()))"
+    }
     static var all: [DuePreset] {
         let parser = WhenParser(now: .now, calendar: .current)
         return [("Today", "today"), ("Tomorrow", "tomorrow"), ("This weekend", "this weekend"), ("Next week", "next week"), ("End of month", "end of the month")]
@@ -331,7 +335,7 @@ struct UndoBar: View {
 
     var body: some View {
         VStack(spacing: 0) { // not a Group: an empty Group would never start the task below
-            if visible, let last = store.history.last {
+            if visible, store.canUndoLast, let last = store.history.last {
                 HStack {
                     Text(last.label).lineLimit(1)
                     Spacer()

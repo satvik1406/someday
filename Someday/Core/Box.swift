@@ -29,6 +29,8 @@ struct Item: Codable, Identifiable, Hashable {
     /// Shared by everything that came from one recording.
     var capture: UUID?
     var needsSorting: Bool?
+    /// The note is new tasks only, so don't look for "I did this" in it.
+    var tasksOnly: Bool?
 
     var hasTime: Bool { dueHasTime ?? false }
     var stepList: [Step] { steps ?? [] }
@@ -45,6 +47,13 @@ enum NudgeFrequency: String, Codable, CaseIterable, Identifiable {
         case .never: "Never"
         }
     }
+}
+
+/// The evening "how did it go?".
+struct CheckIn: Codable, Hashable {
+    var on = true
+    var hour = 20
+    var minute = 30
 }
 
 struct PlannedNudge: Codable, Hashable {
@@ -76,6 +85,7 @@ struct Box: Codable {
     var questions: [Question]?
     /// Everything removed in the last 30 days, however it was removed.
     var trash: [Trashed]?
+    var checkIn: CheckIn?
 
     // MARK: Lists. Every unfinished item is in exactly one of these.
 
@@ -185,18 +195,70 @@ struct Box: Codable {
     }
 
     /// The question about a recording, if the tasks it asks about still have no date.
-    func question(for capture: UUID) -> Question? {
-        questions?.first { q in
-            q.id == capture && items.contains { q.itemIDs.contains($0.id) && $0.due == nil && $0.doneAt == nil }
-        }
+    func question(for id: UUID) -> Question? {
+        questions?.first { ($0.id == id || $0.capture == id) && isOpen($0) }
     }
 
-    mutating func answer(_ capture: UUID, choice: Int) {
-        guard let q = question(for: capture), q.choices.indices.contains(choice) else { return }
+    var openQuestion: Question? { questions?.last(where: isOpen) }
+
+    private func isOpen(_ q: Question) -> Bool {
+        items.contains { q.itemIDs.contains($0.id) && $0.doneAt == nil && (q.act != nil || $0.due == nil) }
+    }
+
+    mutating func answer(_ id: UUID, choice: Int, now: Date = .now, calendar: Calendar = .current) {
+        guard let q = question(for: id), q.choices.indices.contains(choice) else { return }
+        defer { questions = questions?.filter { $0.id != q.id && isOpen($0) } }
+        if let act = q.act {
+            let pick = q.choices[choice]
+            if let item = pick.itemID {
+                switch act {
+                case .done: finish(item, now: now, calendar: calendar)
+                case .drop: items.removeAll { $0.id == item }
+                case .move: if let to = q.move ?? pick.date.map({ Move(date: $0, hasTime: false) }) { move(item, to, calendar: calendar) }
+                }
+            } else if let words = q.words {
+                if act == .done { log(words, now: now) } else if act == .move || !words.isEmpty, let new = add(words, now: now) {
+                    update(new) { $0.tasksOnly = true }
+                }
+            }
+            return
+        }
         for id in q.itemIDs where q.choices[choice].date != nil {
             update(id) { if $0.due == nil { $0.due = q.choices[choice].date; $0.dueHasTime = false } }
         }
-        questions?.removeAll { $0.id == capture }
+    }
+
+    /// Carries out what was heard in a note, and keeps only what's left of it to sort.
+    mutating func obey(_ reading: Commands.Reading, note id: UUID, now: Date, calendar: Calendar) {
+        for act in reading.acts {
+            switch act {
+            case .done(let item): finish(item, now: now, calendar: calendar)
+            case .drop(let item): items.removeAll { $0.id == item }
+            case .move(let item, let to): move(item, to, calendar: calendar)
+            case .log(let words): log(words, now: now)
+            }
+        }
+        questions = (questions ?? []).filter(isOpen) + reading.asks.map { var q = $0; q.capture = id; return q }
+        if reading.rest.isEmpty { items.removeAll { $0.id == id } } else {
+            update(id) { $0.said = reading.rest; $0.text = Tidy.sentence(reading.rest); $0.tasksOnly = true }
+        }
+    }
+
+    mutating func move(_ id: UUID, _ to: Move, calendar: Calendar) {
+        update(id) { item in
+            let clock = calendar.dateComponents([.hour, .minute], from: to.timeOnly || to.hasTime ? to.date : item.due ?? to.date)
+            let keepsTime = to.hasTime || (item.hasTime && item.due != nil)
+            let day = to.timeOnly ? item.due ?? to.date : to.date
+            item.due = keepsTime ? calendar.date(bySettingHour: clock.hour!, minute: clock.minute!, second: 0, of: day) : calendar.startOfDay(for: day)
+            item.dueHasTime = keepsTime
+            if let repeats = to.repeats { item.repeats = repeats }
+            item.todaySince = nil
+        }
+    }
+
+    /// Something finished that was never on the list.
+    mutating func log(_ words: String, now: Date) {
+        items.insert(Item(text: Tidy.sentence(words), added: now, doneAt: now), at: 0)
     }
 
     /// Finishes an item. A repeating one moves to its next date and leaves a copy in Done.
@@ -248,7 +310,19 @@ struct Box: Codable {
                 }
             }
         }
-        return Array(all.filter { $0.date > now }.sorted { $0.date < $1.date }.prefix(40)) // iOS keeps 64 in total
+        return Array(all.filter { $0.date > now }.sorted { $0.date < $1.date }.prefix(35)) // iOS keeps 64 in total
+    }
+
+    /// The next week of evening check-ins, with what will still be open. None on days with nothing to do.
+    func checkIns(now: Date, calendar: Calendar) -> [(date: Date, items: [Item])] {
+        let c = checkIn ?? CheckIn()
+        guard c.on else { return [] }
+        return (0..<7).compactMap { n in
+            let day = calendar.date(byAdding: .day, value: n, to: calendar.startOfDay(for: now))!
+            guard let date = calendar.date(bySettingHour: c.hour, minute: c.minute, second: 0, of: day), date > now else { return nil }
+            let open = n == 0 ? today(now: now, calendar: calendar) : items.filter { $0.doneAt == nil && isDue($0, now: day, calendar: calendar) }.sorted { $0.due! < $1.due! }
+            return open.isEmpty ? nil : (date, open)
+        }
     }
 
     /// Gentle nudges are only for things without a deadline.

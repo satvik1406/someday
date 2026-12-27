@@ -248,9 +248,11 @@ final class Recorder {
         // Saved before anything clever happens, so a thought is never lost.
         if !final.isEmpty { text = final }
         let id = store.add(text)
+        let heard = id.flatMap { store.obey($0) }
+        let left = id.flatMap { store.item($0) }?.said // new tasks still to sort
         phase = .idle
         if inApp {
-            captured = id
+            captured = left == nil ? nil : id
             if id == nil { errorText = "I didn't catch anything. Try again?" }
         }
         Task {
@@ -262,9 +264,19 @@ final class Recorder {
                 return
             }
             let sorting = Task { await store.sortPending() }
+            if let heard, !heard.line.isEmpty {
+                try? await Task.sleep(for: .seconds(0.7)) // let the box catch the notes first
+                await finished?.update(savedCard(id, heard.line, ticked: heard.ticked))
+                try? await Task.sleep(for: .seconds(1.6))
+            }
+            if !inApp, store.box.question(for: id) != nil {
+                await finished?.update(savedCard(id))
+                await sorting.value
+                return
+            }
             // The card shows a tick and leaves. It only waits for the sorting if
             // there might be something to ask.
-            if inApp || !Tidy.mightAsk(text, parser: WhenParser(now: .now, calendar: .current)) {
+            if inApp || !Tidy.mightAsk(left ?? "", parser: WhenParser(now: .now, calendar: .current)) {
                 try? await Task.sleep(for: .seconds(2.2)) // long enough to see the box shut
                 await finished?.end(nil, dismissalPolicy: .immediate)
                 await sorting.value
@@ -279,20 +291,29 @@ final class Recorder {
         }
     }
 
-    private func savedCard(_ capture: UUID) -> ActivityContent<RecordingAttributes.ContentState> {
+    private func savedCard(_ capture: UUID, _ line: String? = nil, ticked: Int = 0) -> ActivityContent<RecordingAttributes.ContentState> {
         let found = store.box.items.filter { $0.capture == capture && $0.doneAt == nil }
         let lines = found.map { i in i.text + (i.due.map { " (\(DueText.short($0, hasTime: i.hasTime)))" } ?? "") }
-        let q = store.box.question(for: capture)
-        return .init(state: .init(phase: .saved, text: String(lines.joined(separator: "\n").prefix(400)), itemID: capture,
-                                  question: q?.text, choices: q?.choices.map(\.label)), staleDate: nil)
+        let q = line == nil ? store.box.question(for: capture) : nil
+        var state = RecordingAttributes.ContentState(phase: .saved, text: String(lines.joined(separator: "\n").prefix(400)), itemID: q?.id ?? capture,
+                                                     question: q?.text, choices: q?.choices.map(\.label))
+        state.line = line.map { String($0.prefix(140)) }
+        state.ticked = ticked
+        return .init(state: state, staleDate: nil)
     }
 
     /// From the lock screen card.
-    func answer(_ capture: UUID, choice: Int) async {
-        store.answer(capture, choice: choice)
-        for old in Activity<RecordingAttributes>.activities where old.content.state.itemID == capture {
-            await old.update(savedCard(capture))
+    func answer(_ question: UUID, choice: Int) async {
+        guard let q = store.box.question(for: question) else { return } // a second tap
+        let ticked = store.answer(question, choice: choice)
+        let capture = q.capture ?? q.id
+        for old in Activity<RecordingAttributes>.activities where old.content.state.itemID == question {
+            await old.update(savedCard(capture, ticked > 0 ? "Ticked off" : "All set", ticked: ticked))
             try? await Task.sleep(for: .seconds(1.6))
+            if store.box.question(for: capture) != nil { // there was more than one
+                await old.update(savedCard(capture))
+                continue
+            }
             await old.end(nil, dismissalPolicy: .immediate)
         }
     }

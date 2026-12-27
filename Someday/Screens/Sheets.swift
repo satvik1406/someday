@@ -178,6 +178,16 @@ struct SettingsView: View {
         } set: { store.setNudgeTime($0) }
     }
 
+    private var evening: Binding<Date> {
+        Binding {
+            Calendar.current.date(bySettingHour: store.checkIn.hour, minute: store.checkIn.minute, second: 0, of: .now) ?? .now
+        } set: {
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: $0)
+            store.checkIn.hour = parts.hour ?? 20
+            store.checkIn.minute = parts.minute ?? 30
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -216,6 +226,15 @@ struct SettingsView: View {
                 } footer: {
                     Text(testMessage.isEmpty ? "Nudges are for things with no date. Deadlines remind you the evening before and at 9 that morning, or an hour before a set time." : testMessage)
                 }
+                Section {
+                    Toggle("Evening check-in", isOn: Binding { store.checkIn.on } set: { store.checkIn.on = $0 })
+                    if store.checkIn.on {
+                        DatePicker("At", selection: evening, displayedComponents: .hourAndMinute)
+                    }
+                } footer: { Text("Asks how the day went if anything's left. Tap it and say what you did.") }
+                Section {
+                    ForEach(["\u{201C}I called the dentist and bought the milk\u{201D}", "\u{201C}Move the gym to Friday\u{201D}", "\u{201C}Forget about the desk\u{201D}"], id: \.self) { Text($0) }
+                } header: { Text("Things you can say") } footer: { Text("If two tasks could match, you'll be asked which one. Undo works on all of these.") }
                 Section("Lock screen button") {
                     LockScreenSteps()
                     Text("If recording doesn't start from the lock screen, use Open and record instead.")

@@ -113,7 +113,10 @@ struct WhenParser {
         if has("\\bweekend\\b", s) {
             return calendar.isDateInWeekend(now) ? today : weekday("saturday", allowToday: true)
         }
-        if has("\\bnext week\\b", s) { return nextMonday }
+        if has("\\bnext week\\b", s) {
+            // On a Sunday the coming Monday is tomorrow, which isn't what "next week" sounds like.
+            return calendar.component(.weekday, from: now) == 1 ? calendar.date(byAdding: .day, value: 7, to: nextMonday) : nextMonday
+        }
         if has("\\b(this week|end of (the |this )?week)\\b", s) {
             let friday = weekday("friday", allowToday: true)
             return friday < nextMonday ? friday : calendar.date(byAdding: .day, value: -1, to: nextMonday)

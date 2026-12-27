@@ -107,10 +107,12 @@ private struct CardPreview: View {
                             .background(UpNextCard.background, in: RoundedRectangle(cornerRadius: 24))
                     }
                 }
-                ForEach([State(phase: .saved, text: "", itemID: UUID(), question: "Is fixing the desk for Thursday too?", choices: ["Thursday", "No date"]),
+                ForEach([State(phase: .saved, text: "", line: "Ticked off: Call the dentist, Buy milk and eggs", ticked: 2),
+                         State(phase: .saved, text: "", itemID: UUID(), question: "Which one did you finish?", choices: ["Crown", "Mia", "Neither"]),
+                         State(phase: .saved, text: "", itemID: UUID(), question: "Is fixing the desk for Thursday too?", choices: ["Thursday", "No date"]),
                          State(phase: .failed, text: "I didn't catch anything.")], id: \.self) { card($0) }
-                HStack(spacing: 30) { ThoughtBox(stage: .shut).small(22); ThoughtBox(stage: .listening).small(22); ThoughtBox(stage: .caught).small(22) }
-                    .padding(10).background(.black, in: Capsule())
+                if false { HStack(spacing: 30) { ThoughtBox(stage: .shut).small(22); ThoughtBox(stage: .listening).small(22); ThoughtBox(stage: .caught).small(22) }
+                    .padding(10).background(.black, in: Capsule()) }
             } else {
                 ForEach(states.indices, id: \.self) { card(states[$0]) }
             }
@@ -172,6 +174,19 @@ enum Demo {
         if args.contains("item") { router.sheet = .item(store.comingUp.last!.id) }
         if args.contains("capture") { router.sheet = .capture(store.comingUp.first!.capture!) }
         if args.contains("whatnow") { router.sheet = .whatNow }
+        if args.contains("voice") {
+            _ = store.add("Call the dentist for Mia")
+            let twin = store.box.items[0].id
+            store.edit(twin, "x") { _ in }
+            func say(_ s: String) -> Store.Heard? { store.add(s).flatMap { store.obey($0) } }
+            var log = ["\(store.box.items.count) items"]
+            log.append("1: " + (say("I bought milk and eggs and move the gym to Friday")?.line ?? "nil") + " done=\(store.box.done.count)")
+            store.undo(); log.append("undo: done=\(store.box.done.count) items=\(store.box.items.count) trash=\(store.box.trash?.count ?? 0)")
+            _ = say("I finished fixing the desk")
+            _ = say("I called the dentist")
+            log.append("ask: \(store.openQuestion?.text ?? "none") \(store.openQuestion?.choices.map(\.label) ?? [])")
+            try? log.joined(separator: "\n").write(to: .temporaryDirectory.appending(path: "voice-check.txt"), atomically: true, encoding: .utf8)
+        }
         if args.contains("trash") {
             let kept = store.someday[0].id, gone = store.someday[1].id
             store.remove(store.someday.last!.id)

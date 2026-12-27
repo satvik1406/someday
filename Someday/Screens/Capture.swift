@@ -19,7 +19,7 @@ struct RecordingView: View {
                 ScrollView {
                     Group {
                         if recorder.text.isEmpty {
-                            Text("Just talk. Say as many things as you like, and when you need them done.").opacity(0.75).transition(.blurReplace)
+                            Text("Just talk. Say what you need to do, or what you've done.").opacity(0.75).transition(.blurReplace)
                         } else {
                             HeardWords(text: recorder.text)
                         }
@@ -95,7 +95,7 @@ struct CaptureView: View {
                                 }
                                 .buttonStyle(.plain)
                                 Menu {
-                                    ForEach(DuePreset.all) { p in Button(p.name) { store.setDue(item.id, p.date) } }
+                                    ForEach(DuePreset.all) { p in Button(p.label) { store.setDue(item.id, p.date) } }
                                     Button("No date") { store.setDue(item.id, nil) }
                                 } label: {
                                     Text(item.due.map { DueText.short($0, hasTime: item.hasTime) } ?? "Add date")
@@ -112,7 +112,7 @@ struct CaptureView: View {
                 }
                 if items.count > 1 {
                     Menu {
-                        ForEach(DuePreset.all) { p in Button(p.name) { store.setDue(all: items.map(\.id), p.date) } }
+                        ForEach(DuePreset.all) { p in Button(p.label) { store.setDue(all: items.map(\.id), p.date) } }
                         Button("No date") { store.setDue(all: items.map(\.id), nil) }
                     } label: {
                         Label("Same day for all", systemImage: "calendar").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 44)
@@ -151,7 +151,7 @@ struct QuestionCard: View {
                 ForEach(Array(question.choices.enumerated()), id: \.offset) { n, choice in
                     Button(choice.label) { withAnimation { store.answer(question.id, choice: n) } }
                         .buttonStyle(.plain)
-                        .fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7)
+                        .fontWeight(.semibold).lineLimit(2).minimumScaleFactor(0.7).padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Color.onRecord.opacity(0.12), in: Capsule())
                 }
@@ -159,7 +159,7 @@ struct QuestionCard: View {
         }
         .foregroundStyle(Color.onRecord)
         .padding(16)
-        .background(Color(light: 0xFFB8A3, dark: 0xFFB8A3), in: RoundedRectangle(cornerRadius: 20))
+        .background(Color(hex: 0xE9B8FF), in: RoundedRectangle(cornerRadius: 20))
     }
 }
 

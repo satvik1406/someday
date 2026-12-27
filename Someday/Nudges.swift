@@ -39,7 +39,7 @@ final class Nudges: NSObject, UNUserNotificationCenterDelegate {
         job = Task {
             await previous?.value
             guard !Task.isCancelled else { return }
-            let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("nudge-") || $0.hasPrefix("due-") }
+            let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("nudge-") || $0.hasPrefix("due-") || $0.hasPrefix("evening-") }
             center.removePendingNotificationRequests(withIdentifiers: old)
             for (n, nudge) in box.plan.enumerated() {
                 guard !Task.isCancelled else { return }
@@ -58,7 +58,21 @@ final class Nudges: NSObject, UNUserNotificationCenterDelegate {
                 }
                 await add("due-\(n)", content(item, body, "deadline"), at: r.date)
             }
+            for (n, c) in box.checkIns(now: .now, calendar: .current).enumerated() {
+                guard !Task.isCancelled else { return }
+                await add("evening-\(n)", Self.evening(c.items), at: c.date)
+            }
         }
+    }
+
+    /// Tapping it starts listening, so "I did the first two, move the gym to Friday" is all it takes.
+    static func evening(_ items: [Item]) -> UNNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = items.count == 1 ? "1 thing left today. How did it go?" : "\(items.count) things left today. How did it go?"
+        content.body = items.prefix(3).map(\.text).joined(separator: ", ") + (items.count > 3 ? " and \(items.count - 3) more" : "") + ". Tap and say what you did."
+        content.userInfo = ["record": true]
+        content.sound = .default
+        return content
     }
 
     private func add(_ id: String, _ content: UNNotificationContent, at date: Date) async {

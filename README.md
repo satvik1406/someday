@@ -16,13 +16,17 @@ Needs an iPhone on iOS 26 or later and Xcode 26 or later. Splitting notes into t
 
 With a free Apple ID, the app stops opening after 7 days. Press Run again to renew it. Don't delete the app first, or your list goes with it.
 
+## Things you can say
+
+The same mic adds tasks and updates them. "I called the dentist and bought the milk, and remind me to email Sam tomorrow" ticks off two and adds one. "Move the gym to Friday" and "forget about the desk" work too. If two tasks could match, it asks which one before changing anything, and Undo reverses all of it. In the evening, a check-in asks how it went: tap it and say what you did.
+
 ## Test first
 
 Lock the phone and tap the mic. If you get "Couldn't start listening", Settings (the ... menu) shows the exact reason. Use the **Open and record** button in the meantime.
 
 ## Where things are
 
-- `Someday/Core`: the rules (spoken dates, checks on the language model, lists, reminders).
+- `Someday/Core`: the rules (spoken dates, checks on the language model, lists, reminders). `Commands.swift` there decides what counts as "done", "move" or "forget".
 - `Someday/Brain.swift`: the language model and its instructions. `Someday/Speech.swift`: speech to text. `Tests/run.sh` checks the rules on the Mac.
 - `Someday/Recorder.swift`: the microphone and lock screen card.
 - `Someday/Screens`: what you see in the app.

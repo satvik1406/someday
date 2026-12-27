@@ -74,7 +74,7 @@ struct ItemView: View {
                 HStack(spacing: 8) {
                     ForEach(DuePreset.all) { p in
                         let on = item.due.map { Calendar.current.isDate($0, inSameDayAs: p.date) } ?? false
-                        Button(p.name) { store.setDue(id, on ? nil : p.date, group: visit) }
+                        Button(p.label) { store.setDue(id, on ? nil : p.date, group: visit) }
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 14).frame(minHeight: 40)
                             .foregroundStyle(on ? Color.paper : Color.ink)

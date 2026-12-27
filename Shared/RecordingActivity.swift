@@ -15,6 +15,9 @@ struct RecordingAttributes: ActivityAttributes {
         var choices: [String]?
         /// Recent loudness, 0 to 10, for the moving bars.
         var bars: [Int]?
+        /// What was ticked off, moved or removed.
+        var line: String?
+        var ticked: Int?
     }
 
     var startedAt: Date
