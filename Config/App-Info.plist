@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>AppGroup</key><string>group.$(APP_ID)</string>
 <key>NSMicrophoneUsageDescription</key><string>Someday listens when you tap the mic, so you can add things by voice.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>Someday turns what you say into text on this phone.</string>
 <key>NSSupportsLiveActivities</key><true/>

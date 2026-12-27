@@ -14,7 +14,8 @@ struct UpNext: Codable {
     var entries: [Entry] = []
     var total = 0
 
-    static let group = "group.app.somedaybox.ios"
+    /// Storage the app and its widgets share. Set from APP_ID in Config/App.xcconfig.
+    static let group = Bundle.main.object(forInfoDictionaryKey: "AppGroup") as? String ?? ""
     private static var file: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appending(path: "upnext.json")
     }

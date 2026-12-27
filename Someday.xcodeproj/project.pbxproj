@@ -37,6 +37,7 @@
 /* Begin PBXFileReference section */
 		50AEDA000000000000000004 /* Someday.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Someday.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		50AEDA000000000000000005 /* SomedayWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SomedayWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		50AEDA0000000000000000F1 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = App.xcconfig; path = Config/App.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -90,6 +91,7 @@
 				50AEDA000000000000000001 /* Someday */,
 				50AEDA000000000000000002 /* Shared */,
 				50AEDA000000000000000003 /* SomedayWidget */,
+				50AEDA0000000000000000F1 /* App.xcconfig */,
 				50AEDA000000000000000006 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -214,12 +216,12 @@
 /* Begin XCBuildConfiguration section */
 		50AEDA000000000000000018 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 50AEDA0000000000000000F1 /* App.xcconfig */;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = 9H8L9W5ZW4;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -238,12 +240,12 @@
 		};
 		50AEDA000000000000000019 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 50AEDA0000000000000000F1 /* App.xcconfig */;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 9H8L9W5ZW4;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Someday;
@@ -271,7 +273,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.somedaybox.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID)";
 			};
 			name = Debug;
 		};
@@ -288,7 +290,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.somedaybox.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID)";
 			};
 			name = Release;
 		};
@@ -303,7 +305,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.somedaybox.ios.widget;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).widget";
 				SKIP_INSTALL = YES;
 			};
 			name = Debug;
@@ -319,7 +321,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.somedaybox.ios.widget;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).widget";
 				SKIP_INSTALL = YES;
 			};
 			name = Release;

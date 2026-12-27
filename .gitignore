@@ -7,3 +7,6 @@ build/
 *.mobileprovision
 *.p12
 *.cer
+
+# Your own app ID and team, written by setup.sh
+Config/Local.xcconfig

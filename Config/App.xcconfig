@@ -1,0 +1,6 @@
+// The app's unique ID. The widget and the shared storage are named after it.
+// Don't edit this file: run ./setup.sh, which writes your own ID to Local.xcconfig.
+APP_ID = com.example.someday
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
