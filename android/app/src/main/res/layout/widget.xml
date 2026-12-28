@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/widget_back" android:clipToOutline="true" android:paddingHorizontal="16dp" android:paddingTop="10dp" android:paddingBottom="8dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center_vertical">
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Up next"
+            android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold"/>
+        <ImageView android:id="@+id/box" android:layout_width="54dp" android:layout_height="44dp" android:padding="3dp"
+            android:src="@drawable/box_shut" android:contentDescription="Record a thought"/>
+    </LinearLayout>
+    <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+        android:text="All clear. Tap the box to add something." android:textColor="#CCFFFFFF" android:textSize="14sp"/>
+    <LinearLayout android:id="@+id/rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+</LinearLayout>

@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+  <!-- The same picture as the iPhone icon, kept inside the part every launcher shows. -->
+  <group android:scaleX="0.72" android:scaleY="0.72" android:pivotX="512" android:pivotY="506">
+    <group android:rotation="-9" android:pivotX="500" android:pivotY="360"><path android:fillColor="#FFFFFF" android:pathData="M380,212H622A46,46 0 0 1 668,258V520H334V258A46,46 0 0 1 380,212Z"/></group>
+    <path android:fillColor="#4A1836" android:pathData="M212,480H812V758A56,56 0 0 1 756,814H268A56,56 0 0 1 212,758Z"/>
+    <path android:fillColor="#7A2A5C" android:pathData="M212,424H812A40,40 0 0 1 852,464V494A40,40 0 0 1 812,534H212A40,40 0 0 1 172,494V464A40,40 0 0 1 212,424Z"/>
+  </group>
+</vector>

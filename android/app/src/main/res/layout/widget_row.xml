@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="38dp" android:gravity="center_vertical">
+    <FrameLayout android:id="@+id/tick" android:layout_width="38dp" android:layout_height="38dp">
+        <ImageView android:id="@+id/back" android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="center_vertical" android:src="@drawable/widget_tick"/>
+        <ImageView android:id="@+id/icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="center_vertical" android:padding="6dp"/>
+    </FrameLayout>
+    <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:maxLines="1" android:ellipsize="end" android:textColor="#FFFFFF" android:textSize="15sp" android:fontFamily="sans-serif-medium"/>
+    <TextView android:id="@+id/due" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+        android:maxLines="1" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+</LinearLayout>

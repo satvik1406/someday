@@ -1,0 +1,2 @@
+<!-- The list moves to a new phone with you, but isn't copied to anyone's cloud. -->
+<data-extraction-rules><cloud-backup><exclude domain="root"/><exclude domain="file"/><exclude domain="sharedpref"/><exclude domain="database"/><exclude domain="external"/></cloud-backup><device-transfer/></data-extraction-rules>
